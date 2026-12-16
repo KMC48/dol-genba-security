@@ -269,8 +269,9 @@ function finish(){
  setText('resultRare',state.rarePoints?`♥ 繋がりオタク確保：+${state.rarePoints.toLocaleString()}点`:state.rarePenalty?`♥ 見逃し：アイドル1人脱退 / −${state.rarePenalty.toLocaleString()}点`:'♥ 繋がりオタク：未対応');
  renderResultBreakdown();setText('resultQuote',state.idolDeparture?'「ひとり欠けたステージ。次は繋がりを見逃すな！」':state.mistakes===0?'「善良なオタクへの誤認ゼロ。アイドルも、オタクもありがとう！」':state.mistakes>3?'「次は、ルールを守っているオタクをよく見極めよう。」':'「今日も、アイドルのステージを守り抜いた！」');
  const prev=bests[bestKey()];const isBest=!prev||state.count>prev.count||(state.count===prev.count&&state.score>prev.score);$('newBest').classList.toggle('hidden',!isBest);if(isBest){bests[bestKey()]={count:state.count,score:state.score};try{localStorage.setItem('nexus-genba-records-v1',JSON.stringify(bests))}catch{}}
- $('shareFallback').hidden=true;setText('shareStatus','');$('shareText').value='';
+ $('shareFallback').hidden=true;setText('shareStatus','');$('shareText').value='';resultCard=null;
  $('resultDialog').showModal();$('resultDialog').focus({preventScroll:true});$('resultDialog').scrollTop=0;tone(523,.13);tone(659,.13,'square',.035,.14);tone(784,.3,'square',.035,.28);
+ prepareResultCard();
 }
 // Always share the published game URL, never a localhost, native or debug-unlock URL.
 const GAME_SHARE_URL='https://kmc48.github.io/dol-genba-security/';
@@ -301,16 +302,105 @@ async function shareResult(){
  try{
   // Capacitor injects the installed plugin's JS bridge into the bundled WebView.
   const cap=window.Capacitor,nativeShare=cap?.isNativePlatform?.()?cap.Plugins?.Share:null;
-  if(nativeShare?.share)await nativeShare.share({...data,dialogTitle:'現場の結果を報告'});
+  // Attach the result card when it is already made: the share must start inside the tap on iOS Safari.
+  const card=resultCard?.state===current?resultCard:null;
+  if(nativeShare?.share){
+   let files;try{const fs=nativeFilesystem();if(card&&fs)files=[await writeNativeCard(fs,card)]}catch{}
+   await nativeShare.share({...data,...(files?{files}:{}),dialogTitle:'現場の結果を報告'});
+  }else if(card?.file&&window.navigator?.share&&window.navigator.canShare?.({...data,files:[card.file]}))await window.navigator.share({...data,files:[card.file]});
   else if(window.navigator?.share&&(!window.navigator.canShare||window.navigator.canShare(data)))await window.navigator.share(data);
   else{await copyResultText(data);return}
   // Resolving a share sheet does not prove that a social post was published.
   if(state===current&&mode==='result')setText('shareStatus','共有メニューを閉じました。おつかれさまでした！');
  }catch(error){
   if(state!==current||mode!=='result')return;
-  if(error?.name==='AbortError'||/^Share cancel(?:ed|led)$/i.test(error?.message||''))return;
+  if(isShareCancel(error))return;
   showShareFallback(data,'共有メニューを開けませんでした。報告文をコピーしてシェアできます。');
  }finally{resultShareBusy=false;$('shareResultBtn').disabled=false}
+}
+const isShareCancel=error=>error?.name==='AbortError'||/^Share cancel(?:ed|led)$/i.test(error?.message||'');
+// Result card: the rank illustration and the numbers in one 1080x1350 PNG for posting on social media.
+// It is made as soon as the report opens, so sharing and saving can start inside the tap.
+const CARD_W=1080,CARD_H=1350,CARD_FONT=size=>`${size}px DotGothic16, monospace`;
+let resultCard=null,resultSaveBusy=false;
+const isAppleTouch=()=>{const n=window.navigator||{};return /iPad|iPhone|iPod/.test(n.userAgent||'')||(n.platform==='MacIntel'&&n.maxTouchPoints>1)};
+function nativeFilesystem(){
+ const cap=window.Capacitor;if(!cap?.isNativePlatform?.())return null;
+ const fs=cap.Plugins?.Filesystem;return fs?.writeFile&&(!cap.isPluginAvailable||cap.isPluginAvailable('Filesystem'))?fs:null;
+}
+function fitFont(c,text,size,maxWidth){
+ c.font=CARD_FONT(size);while(size>16&&c.measureText(text).width>maxWidth){size-=2;c.font=CARD_FONT(size)}
+}
+function drawResultCard(c,img){
+ const rank=state.rank,rankColor={D:'#ff526b',C:'#f0ab73'}[rank]||'#c5fa5f',lime='#c5fa5f',muted='#a0aab5';
+ c.fillStyle='#0b1016';c.fillRect(0,0,CARD_W,CARD_H);c.textBaseline='alphabetic';
+ c.fillStyle=lime;c.beginPath();c.moveTo(48,46);c.lineTo(86,46);c.lineTo(86,82);c.lineTo(67,96);c.lineTo(48,82);c.closePath();c.fill();
+ c.fillStyle='#f1f4ef';c.textAlign='left';c.font=CARD_FONT(42);c.fillText('アイドル現場防衛戦',106,86);
+ c.fillStyle=lime;c.textAlign='right';c.font=CARD_FONT(24);c.fillText('MISSION REPORT',CARD_W-48,84);
+ c.fillStyle=muted;c.textAlign='left';fitFont(c,`${VENUES[chosenVenue].name} × ${GROUPS[chosenGroup].name}`,30,CARD_W-96);c.fillText(`${VENUES[chosenVenue].name} × ${GROUPS[chosenGroup].name}`,48,152);
+ c.fillStyle='#5a6871';c.fillRect(44,176,992,664);c.imageSmoothingEnabled=true;c.drawImage(img,48,180,984,656);
+ c.fillStyle=rankColor;c.font=CARD_FONT(150);c.fillText(rank,52,1012);
+ c.fillStyle='#f1f4ef';fitFont(c,RANKS[rank].title,52,CARD_W-250);c.fillText(RANKS[rank].title,210,940);
+ c.fillStyle=muted;c.font=CARD_FONT(28);c.fillText($('resultRate').textContent,212,994);
+ c.fillStyle='#1d2b22';c.fillRect(48,1040,CARD_W-96,150);c.strokeStyle='#4f6542';c.lineWidth=3;c.strokeRect(49.5,1041.5,CARD_W-99,147);
+ c.fillStyle='#f1f4ef';c.textAlign='center';c.font=CARD_FONT(28);c.fillText('退場させた厄介オタク',CARD_W/2,1086);
+ const num=String(state.count);c.font=CARD_FONT(92);const nw=c.measureText(num).width;c.font=CARD_FONT(36);const uw=c.measureText('人').width,x0=(CARD_W-nw-12-uw)/2;
+ c.textAlign='left';c.fillStyle=lime;c.font=CARD_FONT(92);c.fillText(num,x0,1172);c.font=CARD_FONT(36);c.fillText('人',x0+nw+12,1170);
+ c.textAlign='center';c.fillStyle='#f1f4ef';fitFont(c,`SCORE ${state.score.toLocaleString('ja-JP')}　最大コンボ ${state.maxCombo}連　見逃し/誤認 ${state.missed}/${state.mistakes}`,28,CARD_W-96);
+ c.fillText(`SCORE ${state.score.toLocaleString('ja-JP')}　最大コンボ ${state.maxCombo}連　見逃し/誤認 ${state.missed}/${state.mistakes}`,CARD_W/2,1240);
+ c.fillStyle='#2b3540';c.fillRect(48,1268,CARD_W-96,2);
+ c.textAlign='left';c.fillStyle=lime;c.font=CARD_FONT(32);c.fillText('#アイドル現場防衛戦',48,1320);
+ c.textAlign='right';c.fillStyle=muted;c.font=CARD_FONT(22);c.fillText(GAME_SHARE_URL.replace(/^https:\/\//,'').replace(/\/$/,''),CARD_W-48,1318);
+}
+function resultCardName(){
+ const d=new Date(),p=n=>String(n).padStart(2,'0');
+ return `idol-genba-${state.rank}-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`;
+}
+async function prepareResultCard(){
+ const current=state;if(mode!=='result'||!current)return null;
+ try{
+  const img=$('resultImage');
+  await Promise.all([img.decode?img.decode():null,document.fonts?.load?.(CARD_FONT(42))]);
+  if(state!==current||mode!=='result')return null;
+  const canvas=document.createElement('canvas');canvas.width=CARD_W;canvas.height=CARD_H;drawResultCard(canvas.getContext('2d'),img);
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('toBlob failed')),'image/png'));
+  if(state!==current||mode!=='result')return null;
+  const name=resultCardName();
+  resultCard={state:current,blob,name,file:typeof File==='function'?new File([blob],name,{type:'image/png'}):null};
+  return resultCard;
+ }catch{return null}
+}
+async function writeNativeCard(fs,card){
+ const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(card.blob)});
+ const {uri}=await fs.writeFile({path:card.name,data,directory:'CACHE'});return uri;
+}
+function downloadCard(card){
+ const url=URL.createObjectURL(card.blob),a=document.createElement('a');a.href=url;a.download=card.name;a.hidden=true;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+async function saveResultImage(){
+ if(mode!=='result'||!state||resultSaveBusy)return;
+ const current=state,done=msg=>{if(state===current&&mode==='result')setText('shareStatus',msg)};
+ resultSaveBusy=true;$('saveResultBtn').disabled=true;setText('shareStatus','');
+ try{
+  const card=resultCard?.state===current?resultCard:await prepareResultCard();
+  if(!card)throw new Error('Result card unavailable');
+  const cap=window.Capacitor;
+  if(cap?.isNativePlatform?.()){
+   const fs=nativeFilesystem();if(!fs||!cap.Plugins?.Share?.share)throw new Error('Native save unavailable');
+   await cap.Plugins.Share.share({files:[await writeNativeCard(fs,card)],dialogTitle:'結果画像を保存'});
+   done(cap.getPlatform?.()==='ios'?'「画像を保存」を選ぶと写真に保存できます。':'保存先や投稿するSNSを選んでください。');
+  }else if(isAppleTouch()&&card.file&&window.navigator?.share&&window.navigator.canShare?.({files:[card.file]})){
+   // iPhone/iPad: the share sheet's 「画像を保存」 puts the card straight into Photos.
+   await window.navigator.share({files:[card.file]});
+   done('保存できたら、SNSに投稿して報告しよう！');
+  }else{
+   downloadCard(card);done('結果画像を保存しました！');
+  }
+ }catch(error){
+  if(state!==current||mode!=='result'||isShareCancel(error))return;
+  setText('shareStatus','画像を保存できませんでした。この画面をスクリーンショットで保存してください。');
+ }finally{resultSaveBusy=false;$('saveResultBtn').disabled=false}
 }
 function missConnection(){
  if(state.idolDeparture)return;
@@ -518,7 +608,9 @@ $('startBtn').onclick=startGame;$('retryBtn').onclick=startGame;$('selectBtn').o
 // Header logo: go to the title without reloading; during a mission it only pauses so a stray tap never ends the run.
 $('brandLink').addEventListener('click',e=>{e.preventDefault();if(mode==='playing'||mode==='countdown')pause();else if(mode!=='title')goTitle()});
 $('pauseDialog').addEventListener('cancel',e=>{e.preventDefault();resume()});$('resultDialog').addEventListener('cancel',e=>{e.preventDefault();goMenu()});
-$('shareResultBtn').onclick=shareResult;$('copyResultBtn').onclick=()=>copyResultText();
+$('shareResultBtn').onclick=shareResult;$('copyResultBtn').onclick=()=>copyResultText();$('saveResultBtn').onclick=saveResultImage;
+// In the app, saving needs the Filesystem plugin; without it the button would do nothing.
+if(window.Capacitor?.isNativePlatform?.()&&!nativeFilesystem())$('saveResultBtn').hidden=true;
 let helpPaused=false;
 $('helpBtn').onclick=()=>{helpPaused=mode==='playing'||mode==='countdown';if(helpPaused){state.previousMode=mode;mode='paused'}$('helpDialog').showModal()};
 $('helpDialog').addEventListener('close',()=>{if(helpPaused&&mode==='paused'){mode=state.previousMode;lastFrame=performance.now();updateHud()}helpPaused=false});
