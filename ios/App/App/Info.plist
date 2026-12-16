@@ -70,6 +70,8 @@
 	<string>800446110</string>
 	<key>UnityAdsInterstitialPlacement</key>
 	<string>BP_Interstitial_iOS</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>結果画像を写真に保存するために使用します。</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>お客様に合った広告を表示するために使用します。許可しなくても、ゲームはすべての機能を遊べます。</string>
 	<key>SKAdNetworkItems</key>
