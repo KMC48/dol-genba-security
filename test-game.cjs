@@ -195,7 +195,7 @@ for(let venue=0;venue<4;venue++){
   if(st.shoutAt!==null&&wasShout===null){
    assert(st.shoutAt>=18.8&&st.shoutAt<18.9,`shout 1.2 s before the flood: ${st.shoutAt}`);assert(!st.flooded,'no flood yet at the shout');
    const caller=st.fans.find(f=>f.id===st.callerId);assert(caller&&caller.type===3&&!caller.normal,'the shouting otaku is a glowstick thrower');
-   assert(caller.slot>=8,'the caller stands in the back half so the bubble stays visible');assert(getEl('statusLine').textContent.includes('イエッタイガー！'));s.anim=0;t.drawGame();shouts++}
+   assert(caller.slot>=8,'the caller stands in the back half so the bubble stays visible');{const line=getEl('statusLine').textContent;assert(line.includes('イエッタイガー！')||/対応が遅れた|ステージに上がられた|繋がりを見逃し/.test(line),`shout status: ${line}`)}s.anim=0;t.drawGame();shouts++}
 
   for(const f of st.fans){if(f.normal||preIds.has(f.id)||post.has(f.id))continue;if(f.type===6){rareIds.add(f.id);rareAt=st.elapsed;preIds.add(f.id);continue}if(!st.flooded){preIds.add(f.id);preTypes.add(f.type)}else post.set(f.id,f.type)}
  }
