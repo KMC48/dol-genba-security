@@ -257,13 +257,13 @@ function resultShareData(){
 function showShareFallback(data,message){
  $('shareText').value=`${data.text}\n${data.url}`;$('shareFallback').hidden=false;setText('shareStatus',message);
 }
-async function copyResultText(data=resultShareData()){
+async function copyResultText(data=resultShareData(),message='結果をコピーしました。SNSに貼り付けて報告！'){
  if(!data)return;
  const current=state;
  try{
   if(!window.navigator?.clipboard?.writeText)throw new Error('Clipboard unavailable');
   await window.navigator.clipboard.writeText(`${data.text}\n${data.url}`);
-  if(state===current&&mode==='result')setText('shareStatus','結果をコピーしました。SNSに貼り付けて報告！');
+  if(state===current&&mode==='result')setText('shareStatus',message);
  }catch{
   if(state!==current||mode!=='result')return;
   showShareFallback(data,'自動コピーが使えないため、下の報告文を選択してコピーしてください。');
@@ -278,6 +278,8 @@ async function shareResult(){
   const cap=window.Capacitor,nativeShare=cap?.isNativePlatform?.()?cap.Plugins?.Share:null;
   // Attach the result card when it is already made: the share must start inside the tap on iOS Safari.
   const card=resultCard?.state===current?resultCard:null;
+  // PCs copy the report instead: the Windows share window can hang with an image attached.
+  if(!nativeShare&&isDesktop()){await copyResultText(data,'報告文をコピーしました。SNSに貼り付けて、画像は「結果画像を保存」から添付しよう！');return}
   if(nativeShare?.share){
    let files;try{const fs=nativeFilesystem();if(card&&fs)files=[await writeNativeCard(fs,card)]}catch{}
    await nativeShare.share({...data,...(files?{files}:{}),dialogTitle:'現場の結果を報告'});
@@ -298,6 +300,8 @@ const isShareCancel=error=>error?.name==='AbortError'||/^Share cancel(?:ed|led)$
 const CARD_W=1080,CARD_H=1350,CARD_FONT=size=>`${size}px DotGothic16, monospace`;
 let resultCard=null,resultSaveBusy=false;
 const isAppleTouch=()=>{const n=window.navigator||{};return /iPad|iPhone|iPod/.test(n.userAgent||'')||(n.platform==='MacIntel'&&n.maxTouchPoints>1)};
+// Windows/Mac/Linux/ChromeOS with a mouse. Touch-first devices (phones, tablets, iPad desktop mode) are not desktops.
+const isDesktop=()=>{const ua=window.navigator?.userAgent||'';return /Windows NT|Macintosh|X11|CrOS/.test(ua)&&!/Android|Mobile/.test(ua)&&!isAppleTouch()&&!window.matchMedia?.('(pointer:coarse)').matches};
 function nativeFilesystem(){
  const cap=window.Capacitor;if(!cap?.isNativePlatform?.())return null;
  const fs=cap.Plugins?.Filesystem;return fs?.writeFile&&(!cap.isPluginAvailable||cap.isPluginAvailable('Filesystem'))?fs:null;
