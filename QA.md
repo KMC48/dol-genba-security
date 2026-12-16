@@ -11,7 +11,7 @@
 - バージョン：1.7.1 → 1.8.0、Android versionCode 4 → 5、iOS CURRENT_PROJECT_VERSION 4 → 5。
 - Windows / Node.js 24.18.0：`npm run check`、`npm test`（46件）、`node --test test-ads.cjs`（10件）通過。
 - `npm run build:android:release` 成功。APK：jp.kmccreativelab.idoldefense、versionCode 5、versionName 1.8.0、ラベル「アイドル現場防衛戦」、署名 SHA-256 feafc546…2305（これまでと同じアップロード鍵）、zipalign（16KB）OK。capacitor.plugins.json に filesystem と share、game.js に保存処理と広告処理、index.html に VER. 1.8.0。権限は vc4 と同じ（Filesystem は権限を追加しない）。
-- 提出用：`ドル現場防衛線\GooglePlay提出\idoldefense-v1.8.0-vc5-release.aab`（SHA-256 41421ecf…b07080）と実機確認用 APK（01cbdc23…c4f800）。
+- 提出用：`ドル現場防衛線\GooglePlay提出\idoldefense-v1.8.0-vc5-release.aab`。2026-12-17 に PC のシェア修正を取り込んで作り直した（SHA-256 b37cd68f…14b580、実機確認用 APK e9575a8d…5d369）。versionCode 5・1.8.0・同じ署名・zipalign OK、game.js に PC 判定と保存処理を確認。最初に作った版（41421ecf…）は置き換え済み。
 - Android の共有：Share プラグインは文と画像を同じ Intent に入れる。画像はキャッシュに書き、既存の FileProvider（cache-path）経由で渡す。
 - 未確認：Android／iPhone 実機（共有メニュー・保存・SNS への受け渡し）。iOS のビルドは MAC-016 で Mac に依頼。
 
