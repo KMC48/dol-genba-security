@@ -125,3 +125,16 @@ test('if the card cannot be made, the player is told to take a screenshot',async
  const h=load({});await h.qa.saveResultImage();
  assert.match(h.el('shareStatus').textContent,/スクリーンショット/);assert.equal(h.el('saveResultBtn').disabled,false);
 });
+test('PC browsers copy the report instead of opening the OS share window',async()=>{
+ for(const ua of ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140','Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) Safari/605']){
+  const env=cardEnv(),texts=[];const h=load({userAgent:ua,platform:ua.includes('Mac')?'MacIntel':'Win32',maxTouchPoints:0,canShare:()=>true,share:()=>assert.fail('no OS share window on PC'),clipboard:{writeText:async t=>texts.push(t)}},undefined,env.extra);
+  await h.qa.prepareResultCard();await h.qa.shareResult();
+  assert.equal(texts.length,1);assert.match(texts[0],/66人/);assert.match(h.el('shareStatus').textContent,/結果画像を保存/);assert.equal(h.el('shareResultBtn').disabled,false);
+ }
+});
+test('phones and iPads still open the share sheet with the image',async()=>{
+ for(const nav of [{userAgent:'Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile Chrome/140'},{userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) Safari/605',platform:'MacIntel',maxTouchPoints:5}]){
+  const env=cardEnv(),calls=[];const h=load({...nav,canShare:()=>true,share:async d=>calls.push(d)},undefined,env.extra);
+  await h.qa.prepareResultCard();await h.qa.shareResult();assert.equal(calls.length,1);assert.equal(calls[0].files.length,1);
+ }
+});

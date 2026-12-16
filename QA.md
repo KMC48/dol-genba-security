@@ -1,3 +1,8 @@
+# PCのシェアで共有ウィンドウを開かない / 2026-12-17
+
+- 不具合：Windows の Chrome で「結果を報告(シェア)」を押すと、画像付きの Windows 共有ウィンドウが開き、× も効かずに応答しなくなった（オーナーの PC で発生。共有ウィンドウの処理を終了して復旧）。
+- 修正：PC（UA が Windows／Mac／Linux／ChromeOS、かつタッチ主体でない）では共有ウィンドウを開かず、報告文をクリップボードにコピーし「画像は『結果画像を保存』から添付しよう」と案内。スマホ・タブレット・iPad（デスクトップ表示を含む）は従来どおり。
+- test-sharing.cjs に2件追加（Windows／Mac はコピー、Android／iPad は画像付き共有）。`npm run check`、`npm test`（48件）通過。
 # アプリ版 1.8.0（Android versionCode 5 ／ iOS ビルド5）：結果画像の保存 / 2026-12-16
 
 - Web 版の結果画像の保存（`15b9a70`、PR #29）を `feature/unity-ads-interstitial` に取り込み。index.html の読み込み番号は `1.8.0-20261216-card`。
